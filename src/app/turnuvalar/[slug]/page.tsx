@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
@@ -13,13 +14,59 @@ import RankingsSection from "./_sections/RankingsSection";
 import ResultsSection from "./_sections/ResultsSection";
 import WinLossSection from "./_sections/WinLossSection";
 
-
-
 export const dynamic = "force-dynamic";
 
 type Params = { slug: string };
 type Search = { [k: string]: string | string[] | undefined };
 
+/* ──────────────────────────────────────────────────────────────
+   SEO / Canonical (Next 15 dinamik param uyumlu)
+   ────────────────────────────────────────────────────────────── */
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<Params>;
+}): Promise<Metadata> {
+  const { slug } = await params;
+
+  const supabase = await getClient();
+  const key = decodeURIComponent(slug);
+  const t = await getTournamentBySlugOrId(supabase, key);
+
+  const base = process.env.NEXT_PUBLIC_BASE_URL || "";
+  const path = `/turnuvalar/${t?.slug ?? key}`;
+  const canonical = base ? new URL(path, base).toString() : path;
+
+  const title = t?.name ?? "Turnuva";
+  const desc = t
+    ? `${t.name} – ${fmtDateRange(t.starts_at, t.ends_at)}${t.city ? `, ${t.city}` : ""}`
+    : "Turnuva detayları";
+
+  const image = t?.poster_url || undefined;
+
+  return {
+    title,
+    description: desc,
+    alternates: { canonical },
+    openGraph: {
+      title,
+      description: desc,
+      url: canonical,
+      type: "website",
+      images: image ? [{ url: image }] : undefined,
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description: desc,
+      images: image ? [image] : undefined,
+    },
+  };
+}
+
+/* ──────────────────────────────────────────────────────────────
+   SAYFA
+   ────────────────────────────────────────────────────────────── */
 export default async function TournamentPublicPage({
   params,
   searchParams,
@@ -101,10 +148,6 @@ export default async function TournamentPublicPage({
       {tab === "duyurular" && <AnnouncementsSection t={t} sp={sp} />}
       {tab === "iletisim" && <ContactSection t={t} />}
       {tab === "medya" && <MediaSectionClient tournamentId={t.id} />}
-
-
-
-      {/* Diğer sekmeler sonra eklenecek */}
     </div>
   );
 }
